@@ -1,5 +1,5 @@
 # 🏘️ MBTI 小镇
-
+代码由AI生成(目前在学习中)
 一个类似[斯坦福小镇（Generative Agents）](https://arxiv.org/abs/2304.03442)的模拟项目：**16 个具备不同 MBTI 性格的智能体**在一个小镇里自主生活、移动、对话，并用 LLM 驱动它们的决策。前端用 SVG 地图实时可视化小镇动态。
 
 ![MBTI 小镇](frontend/) 
@@ -82,6 +82,4 @@ python -m uvicorn server:app --host 127.0.0.1 --port 8000
 - V1 采用**简化版记忆**（近期事件 FIFO），未来可升级为完整的记忆流（重要性评分 + 检索 + 反思）。
 - agent 之间的对话完全由 LLM 即时生成，每次运行结果都不同。
 
-## 📄 License
 
-MIT
