@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MBTI 小镇</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>🏘️ MBTI 小镇</h1>
+    <div class="meta">
+      <span id="tickInfo">时间：t=0</span>
+      <span id="modelInfo"></span>
+      <span id="statusDot" class="dot"></span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 左侧：小镇地图 -->
+    <section class="map-wrap">
+      <svg id="map" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
+        <!-- 道路（连接线）在 JS 里画 -->
+        <g id="roads"></g>
+        <!-- 地点 -->
+        <g id="locations"></g>
+        <!-- agents -->
+        <g id="agents"></g>
+      </svg>
+      <div class="legend">
+        点击地图上的居民查看详情；右侧为小镇事件流。
+      </div>
+    </section>
+
+    <!-- 右侧：事件流 + agent 详情 -->
+    <aside class="sidebar">
+      <section id="detailPanel" class="panel hidden">
+        <button class="close-btn" onclick="closeDetail()">×</button>
+        <h2 id="dName"></h2>
+        <div class="tags">
+          <span id="dMbti" class="badge"></span>
+          <span id="dLabel" class="badge light"></span>
+        </div>
+        <p class="now">当前：<span id="dStatus"></span> · <span id="dLoc"></span></p>
+        <div class="section-title">性格</div>
+        <p id="dTraits" class="small"></p>
+        <div class="section-title">说话风格</div>
+        <p id="dStyle" class="small"></p>
+        <div class="section-title">近期记忆</div>
+        <ul id="dMemory" class="memory"></ul>
+      </section>
+
+      <section class="panel">
+        <h2>📜 小镇事件流</h2>
+        <ul id="events" class="events"></ul>
+      </section>
+    </aside>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

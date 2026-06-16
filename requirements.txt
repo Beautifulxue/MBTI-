@@ -1,0 +1,4 @@
+openai>=1.0
+fastapi
+uvicorn[standard]
+python-dotenv
