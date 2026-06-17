@@ -8,10 +8,10 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>🏘️ MBTI 小镇</h1>
+    <h1>MBTI 小镇</h1>
     <div class="meta">
-      <span id="tickInfo">时间：t=0</span>
-      <span id="modelInfo"></span>
+      <span><span class="label">时间</span><span id="tickInfo" class="val">t=0</span></span>
+      <span><span class="label">模型</span><span id="modelInfo" class="val"></span></span>
       <span id="statusDot" class="dot"></span>
     </div>
   </header>
@@ -20,21 +20,25 @@
     <!-- 左侧：小镇地图 -->
     <section class="map-wrap">
       <svg id="map" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
-        <!-- 道路（连接线）在 JS 里画 -->
+        <!-- 远景：远山、太阳、云 -->
+        <g id="skyline"></g>
+        <!-- 道路 -->
         <g id="roads"></g>
         <!-- 关系连线 -->
         <g id="relLinks"></g>
         <!-- 地点 -->
         <g id="locations"></g>
-        <!-- agents -->
+        <!-- 拖尾轨迹 -->
+        <g id="trails"></g>
+        <!-- agents（最上层） -->
         <g id="agents"></g>
       </svg>
       <div class="legend">
-        点击地图上的居民查看详情；右侧为小镇事件流。
+        ✦ 点击小镇上的居民查看他的故事 ✦
       </div>
     </section>
 
-    <!-- 右侧：事件流 + agent 详情 -->
+    <!-- 右侧：详情面板 + 事件流 -->
     <aside class="sidebar">
       <section id="detailPanel" class="panel hidden">
         <button class="close-btn" onclick="closeDetail()">×</button>
@@ -43,8 +47,15 @@
           <span id="dMbti" class="badge"></span>
           <span id="dLabel" class="badge light"></span>
         </div>
-        <p class="now">当前：<span id="dStatus"></span> · <span id="dLoc"></span></p>
-        <div class="section-title">性格</div>
+        <p class="now">
+          此刻：<span id="dStatus" class="status-text"></span><br>
+          所在：<span id="dLoc"></span>
+        </p>
+        <div class="section-title">性格画像</div>
+        <div class="radar-wrap">
+          <svg id="dRadar" viewBox="0 0 200 200"></svg>
+        </div>
+        <div class="section-title">性格侧写</div>
         <p id="dTraits" class="small"></p>
         <div class="section-title">说话风格</div>
         <p id="dStyle" class="small"></p>
@@ -55,7 +66,7 @@
       </section>
 
       <section class="panel">
-        <h2>📜 小镇事件流</h2>
+        <h2>📜 小镇见闻录</h2>
         <ul id="events" class="events"></ul>
       </section>
     </aside>
