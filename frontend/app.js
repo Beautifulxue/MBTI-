@@ -22,6 +22,183 @@ const MBTI_EMOJI = {
   ISTP: "🔧", ISFP: "🎨", ESTP: "⚡", ESFP: "🎉",
 };
 
+// 16 个 MBTI 的小人物参数（统一骨架 + 差异化）
+// hair: short / long / bun / curly / cap
+// mouth: smile / neutral / smirk / open
+// pantColor: 裤子颜色（深色系，整体协调）
+const CHARACTER_PROFILES = {
+  INTJ: { prop: "♟️", hair: "short", mouth: "neutral", pantColor: "#3a4a5a" },
+  INTP: { prop: "🔭", hair: "curly", mouth: "neutral", pantColor: "#3a4a5a" },
+  ENTJ: { prop: "👑", hair: "short", mouth: "smirk",  pantColor: "#4a3a3a" },
+  ENTP: { prop: "💡", hair: "short", mouth: "smirk",  pantColor: "#4a3a3a" },
+  INFJ: { prop: "🌙", hair: "long",  mouth: "smile",  pantColor: "#3a3a4a" },
+  INFP: { prop: "🌸", hair: "long",  mouth: "smile",  pantColor: "#3a3a4a" },
+  ENFJ: { prop: "🤝", hair: "short", mouth: "smile",  pantColor: "#5a4a3a" },
+  ENFP: { prop: "🎈", hair: "bun",   mouth: "open",   pantColor: "#5a4a3a" },
+  ISTJ: { prop: "📋", hair: "short", mouth: "neutral", pantColor: "#4a4a4a" },
+  ISFJ: { prop: "🧶", hair: "bun",   mouth: "smile",  pantColor: "#4a4a5a" },
+  ESTJ: { prop: "📢", hair: "cap",   mouth: "neutral", pantColor: "#4a3a3a" },
+  ESFJ: { prop: "🍰", hair: "bun",   mouth: "smile",  pantColor: "#5a3a4a" },
+  ISTP: { prop: "🔧", hair: "cap",   mouth: "smirk",  pantColor: "#3a4a4a" },
+  ISFP: { prop: "🎨", hair: "long",  mouth: "smile",  pantColor: "#4a4a3a" },
+  ESTP: { prop: "⚡", hair: "cap",   mouth: "smirk",  pantColor: "#4a3a3a" },
+  ESFP: { prop: "🎉", hair: "bun",   mouth: "open",   pantColor: "#5a3a4a" },
+};
+
+// 公共常量
+const SKIN = "#f5d5b8";     // 统一肤色（暖米）
+const HAIR = "#3a2a1a";     // 默认发色
+const CAP_COLOR = "#6b3a1f"; // 帽子色（深棕）
+const INK = "#2a1f14";       // 描边色（深棕）
+const PANT = "#5a4030";      // 默认裤子色（深棕）
+
+// ---- 发型 SVG path（在头部坐标系内，头部中心 (0,-22)，半径 7） ----
+function hairPath(style) {
+  switch (style) {
+    case "long":  // 长发垂到肩
+      return "M-9,-26 Q-12,-19 -10,-12 L-7,-12 Q-8,-19 -7,-26 Z " +
+             "M9,-26 Q12,-19 10,-12 L7,-12 Q8,-19 7,-26 Z " +
+             "M-9,-27 Q0,-32 9,-27 Q9,-29 0,-30 Q-9,-29 -9,-27 Z";
+    case "bun":   // 头顶发髻
+      return "M-8,-27 Q0,-32 8,-27 Q8,-29 0,-30 Q-8,-29 -8,-27 Z " +
+             "M0,-32 Q-3,-35 0,-36 Q3,-35 0,-32 Z";
+    case "curly": // 卷发（小球堆）
+      return "M-8,-26 Q-9,-30 -5,-30 Q-3,-32 0,-30 Q3,-32 5,-30 Q9,-30 8,-26 " +
+             "M-6,-30 Q-7,-32 -5,-30 M5,-30 Q7,-32 6,-30";
+    case "cap":   // 帽子（鸭舌帽）
+      return "M-9,-24 L9,-24 L9,-22 L-9,-22 Z " +  // 帽檐
+             "M-7,-29 Q-7,-26 0,-26 Q7,-26 7,-29 Z"; // 帽顶
+    case "short": // 短发
+    default:
+      return "M-8,-27 Q0,-31 8,-27 Q8,-29 0,-30 Q-8,-29 -8,-27 Z";
+  }
+}
+
+// ---- 嘴 path ----
+function mouthPath(style) {
+  switch (style) {
+    case "smile":   return "M-2,-16 Q0,-14 2,-16";
+    case "smirk":   return "M-2,-16 Q1,-15 2,-17";
+    case "open":    return "M-1.5,-16 Q0,-13.5 1.5,-16 Z";
+    case "neutral":
+    default:        return "M-2,-15.5 L2,-15.5";
+  }
+}
+
+// ---- 画一个手绘小人物，返回一个 <g class="agent-char-g"> ----
+function buildCharacter(mbti) {
+  const g = document.createElementNS(NS, "g");
+  g.setAttribute("class", "agent-char-g");
+
+  // 脚下阴影（椭圆）
+  const shadow = document.createElementNS(NS, "ellipse");
+  shadow.setAttribute("cx", "0");
+  shadow.setAttribute("cy", "2");
+  shadow.setAttribute("rx", "12");
+  shadow.setAttribute("ry", "3");
+  shadow.setAttribute("class", "char-shadow");
+  g.appendChild(shadow);
+
+  // 身体（衣服 rect）
+  const clothColor = MBTI_COLORS[mbti] || "#888";
+  const body = document.createElementNS(NS, "path");
+  body.setAttribute("d", "M-7,-10 L-7,-3 L-9,-1 L-9,1 L9,1 L9,-1 L7,-3 L7,-10 Z");
+  body.setAttribute("fill", clothColor);
+  body.setAttribute("stroke", INK);
+  body.setAttribute("stroke-width", "1.2");
+  body.setAttribute("stroke-linejoin", "round");
+  body.setAttribute("class", "char-body");
+  g.appendChild(body);
+
+  // 裤子
+  const profile = CHARACTER_PROFILES[mbti] || {};
+  const pant = document.createElementNS(NS, "path");
+  pant.setAttribute("d", "M-9,1 L-3.5,1 L-3.5,2 L-9,2 Z M3.5,1 L9,1 L9,2 L3.5,2 Z");
+  pant.setAttribute("fill", profile.pantColor || PANT);
+  pant.setAttribute("stroke", INK);
+  pant.setAttribute("stroke-width", "1");
+  g.appendChild(pant);
+
+  // 左臂（垂下）
+  const armL = document.createElementNS(NS, "line");
+  armL.setAttribute("x1", "-7"); armL.setAttribute("y1", "-9");
+  armL.setAttribute("x2", "-9"); armL.setAttribute("y2", "-3");
+  armL.setAttribute("stroke", clothColor);
+  armL.setAttribute("stroke-width", "3.5");
+  armL.setAttribute("stroke-linecap", "round");
+  g.appendChild(armL);
+
+  // 右臂（抬起握道具，伸到头部右上方）
+  const armR = document.createElementNS(NS, "line");
+  armR.setAttribute("x1", "7"); armR.setAttribute("y1", "-9");
+  armR.setAttribute("x2", "13"); armR.setAttribute("y2", "-19");
+  armR.setAttribute("stroke", clothColor);
+  armR.setAttribute("stroke-width", "3.5");
+  armR.setAttribute("stroke-linecap", "round");
+  g.appendChild(armR);
+
+  // 手（右）
+  const handR = document.createElementNS(NS, "circle");
+  handR.setAttribute("cx", "13");
+  handR.setAttribute("cy", "-19");
+  handR.setAttribute("r", "2");
+  handR.setAttribute("fill", SKIN);
+  handR.setAttribute("stroke", INK);
+  handR.setAttribute("stroke-width", "0.8");
+  g.appendChild(handR);
+
+  // 头
+  const head = document.createElementNS(NS, "circle");
+  head.setAttribute("cx", "0");
+  head.setAttribute("cy", "-22");
+  head.setAttribute("r", "8");
+  head.setAttribute("fill", SKIN);
+  head.setAttribute("stroke", INK);
+  head.setAttribute("stroke-width", "1.2");
+  g.appendChild(head);
+
+  // 头发 / 帽子（在头上）
+  const hair = document.createElementNS(NS, "path");
+  hair.setAttribute("d", hairPath(profile.hair));
+  hair.setAttribute("fill", profile.hair === "cap" ? CAP_COLOR : HAIR);
+  hair.setAttribute("stroke", INK);
+  hair.setAttribute("stroke-width", "0.8");
+  hair.setAttribute("stroke-linejoin", "round");
+  g.appendChild(hair);
+
+  // 眼睛
+  for (const ex of [-2.5, 2.5]) {
+    const eye = document.createElementNS(NS, "circle");
+    eye.setAttribute("cx", String(ex));
+    eye.setAttribute("cy", "-22");
+    eye.setAttribute("r", "0.9");
+    eye.setAttribute("fill", INK);
+    g.appendChild(eye);
+  }
+
+  // 嘴
+  const mouth = document.createElementNS(NS, "path");
+  mouth.setAttribute("d", mouthPath(profile.mouth));
+  mouth.setAttribute("fill", profile.mouth === "open" ? "#5a2a2a" : "none");
+  mouth.setAttribute("stroke", INK);
+  mouth.setAttribute("stroke-width", "0.8");
+  mouth.setAttribute("stroke-linecap", "round");
+  g.appendChild(mouth);
+
+  // 道具（emoji 在右手位置）
+  if (profile.prop) {
+    const prop = document.createElementNS(NS, "text");
+    prop.setAttribute("x", "15");
+    prop.setAttribute("y", "-23");
+    prop.setAttribute("class", "agent-prop");
+    prop.setAttribute("text-anchor", "middle");
+    prop.textContent = profile.prop;
+    g.appendChild(prop);
+  }
+
+  return g;
+}
+
 // 地点建筑物配色（顶/墙/门）
 const LOC_THEME = {
   cafe:    { roof: "#c75a3a", wall: "#e8c98a", door: "#6b3a1f" },
@@ -350,7 +527,7 @@ function drawTrails(positions) {
 function renderAgents(state) {
   agents = state.agents;
   const g = $("agents");
-  // 同地点错开
+  // 同地点错开（小人比圆点大，增大半径）
   const byLoc = {};
   for (const a of agents) byLoc[a.location] = (byLoc[a.location] || []);
   for (const a of agents) byLoc[a.location].push(a);
@@ -363,60 +540,37 @@ function renderAgents(state) {
     const idx = sameLoc.indexOf(a);
     const n = sameLoc.length;
     const angle = (idx / Math.max(n, 1)) * Math.PI * 2;
-    const radius = n > 1 ? 26 : 0;
+    const radius = n > 1 ? 34 : 0;
     const x = loc.x + Math.cos(angle) * radius;
-    const y = loc.y + Math.sin(angle) * radius - 18;
+    const y = loc.y + Math.sin(angle) * radius - 8;
     positions[a.id] = { x, y };
     pushTrail(a.id, x, y);
 
     let grp = agentEls[a.id];
     if (!grp) {
+      // 外层 group：负责点击 + transform 定位
       grp = document.createElementNS(NS, "g");
       grp.setAttribute("class", "agent-group");
+      grp.setAttribute("data-id", String(a.id));
       grp.onclick = () => showDetail(a.id);
 
-      // 外层光晕
-      const halo = document.createElementNS(NS, "circle");
-      halo.setAttribute("class", "agent-halo");
-      halo.setAttribute("r", "18");
-      grp.appendChild(halo);
+      // 内层：小人物骨架
+      const charG = buildCharacter(a.mbti);
+      charG.setAttribute("class", "agent-char-g char-" + a.mbti);
+      grp.appendChild(charG);
 
-      // 主体圆
-      const dot = document.createElementNS(NS, "circle");
-      dot.setAttribute("class", "agent-dot");
-      dot.setAttribute("r", "14");
-      dot.setAttribute("fill", MBTI_COLORS[a.mbti] || "#aaa");
-      grp.appendChild(dot);
-
-      // emoji 头像
-      const emoji = document.createElementNS(NS, "text");
-      emoji.setAttribute("class", "agent-emoji");
-      emoji.setAttribute("dy", "6");
-      emoji.textContent = MBTI_EMOJI[a.mbti] || "🙂";
-      grp.appendChild(emoji);
-
-      // 名字
+      // 名字（在脚下下方）
       const name = document.createElementNS(NS, "text");
       name.setAttribute("class", "agent-name");
-      name.setAttribute("dy", "32");
+      name.setAttribute("dy", "18");
       name.textContent = a.name;
       grp.appendChild(name);
 
       g.appendChild(grp);
       agentEls[a.id] = grp;
     }
-    const dot = grp.querySelector(".agent-dot");
-    const halo = grp.querySelector(".agent-halo");
-    const emoji = grp.querySelector(".agent-emoji");
-    const name = grp.querySelector(".agent-name");
-    dot.setAttribute("cx", x);
-    dot.setAttribute("cy", y);
-    halo.setAttribute("cx", x);
-    halo.setAttribute("cy", y);
-    emoji.setAttribute("x", x);
-    emoji.setAttribute("y", y);
-    name.setAttribute("x", x);
-    name.setAttribute("y", y);
+    // 移动：整个 group 用 transform 定位
+    grp.setAttribute("transform", `translate(${x},${y})`);
   }
 
   drawTrails(positions);

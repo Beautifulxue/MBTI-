@@ -163,22 +163,36 @@ body {
 /* 广场地面 */
 .plaza-ground { fill: #e8d9b5; stroke: #c4a978; stroke-width: 2; stroke-dasharray: 2 3; opacity: 0.6; }
 
-/* ---------- agent ---------- */
-.agent-group { cursor: pointer; }
-.agent-halo {
-  fill: var(--panel); opacity: 0.6;
-  transition: r 0.3s ease;
+/* ---------- agent (手绘小人物) ---------- */
+.agent-group {
+  cursor: pointer;
+  /* 移动过渡：作用于 transform */
+  transition: transform 1.8s ease;
 }
-.agent-dot {
-  stroke: var(--ink); stroke-width: 1.5;
-  filter: drop-shadow(0 1px 2px var(--shadow));
-  transition: cx 1.8s ease, cy 1.8s ease, r 0.25s ease;
+.agent-char-g {
+  /* hover 缩放：作用于内层 g */
+  transition: transform 0.25s ease;
+  transform-box: fill-box;
+  transform-origin: center bottom;
 }
-.agent-emoji {
-  font-size: 18px; text-anchor: middle;
+.agent-group:hover .agent-char-g {
+  transform: scale(1.15);
+}
+.char-shadow {
+  fill: rgba(74, 60, 42, 0.25);
+  filter: blur(0.8px);
+}
+.agent-prop {
+  font-size: 14px;
   pointer-events: none;
-  transition: x 1.8s ease, y 1.8s ease;
   font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif;
+  animation: propFloat 2.5s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes propFloat {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  50%      { transform: translateY(-2px) rotate(6deg); }
 }
 .agent-name {
   font-family: var(--font-hand);
@@ -186,16 +200,14 @@ body {
   text-anchor: middle; pointer-events: none;
   paint-order: stroke;
   stroke: var(--panel); stroke-width: 3;
-  transition: x 1.8s ease, y 1.8s ease;
   animation: floaty 4s ease-in-out infinite;
 }
 @keyframes floaty {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-2px); }
 }
-.agent-group:hover .agent-dot { stroke: var(--accent); stroke-width: 3; }
-.agent-group.selected .agent-dot { stroke: var(--accent); stroke-width: 3.5; }
-.agent-group.selected .agent-halo { opacity: 0.95; }
+.agent-group:hover .char-body { stroke: var(--accent); stroke-width: 2; }
+.agent-group.selected .char-body { stroke: var(--accent); stroke-width: 2.5; }
 
 /* 拖尾 */
 .trail-dot {
