@@ -36,3 +36,12 @@ TICK_INTERVAL = 8        # 每个 tick 之间的间隔（秒），前端会感�
 MEMORY_LIMIT = 20        # 每个 agent 保留最近多少条记忆
 EVENT_LOG_LIMIT = 200    # 全局事件日志保留多少条
 AGENT_COUNT = 16         # 智能体数量（覆盖 16 种 MBTI）
+
+# ---------- 关系图谱参数 ----------
+REL_INIT = 0             # 初始好感度
+REL_MIN = -100           # 好感度下限
+REL_MAX = 100            # 好感度上限
+REL_FRIEND = 30          # >= 此值视为朋友（前端绿线）
+REL_DISLIKE = -20        # <= 此值视为反感（前端红线）
+REL_DELTA_MAX = 3        # 单次互动好感度变化上限（LLM 评分会被夹到 [-3, 3]）
+REL_SUMMARY_MAX = 8      # 提示词里最多列出多少条关系

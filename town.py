@@ -50,6 +50,12 @@ class Town:
                 return a
         return None
 
+    def find_agent_by_id(self, agent_id: int) -> Optional[Agent]:
+        for a in self.agents:
+            if a.id == agent_id:
+                return a
+        return None
+
     def _log_event(self, kind: str, agent: Optional[Agent], content: str,
                    extra: Optional[dict] = None) -> None:
         ev = {
@@ -90,7 +96,12 @@ class Town:
             else:
                 agent.remember("said", f"对{target.name}说：{content}", self.time)
                 target.remember("heard", f"{agent.name}对你说：{content}", self.time)
-                self._log_event("speak", agent, content, extra={"to": target.name, "to_mbti": target.mbti})
+                # 说话者对听者的好感度变化（LLM 评分）
+                delta = agent.evaluate_interaction(target, content)
+                if delta != 0:
+                    agent.change_relationship(target.id, delta)
+                self._log_event("speak", agent, content,
+                                extra={"to": target.name, "to_mbti": target.mbti, "rel_delta": delta})
                 return
 
         # do：自己做事
@@ -126,7 +137,7 @@ class Town:
             return {
                 "time": self.time,
                 "locations": self.locations,
-                "agents": [a.to_dict() for a in self.agents],
+                "agents": [a.to_dict(self) for a in self.agents],
             }
 
     def recent_events(self, n: int = 30) -> list[dict]:

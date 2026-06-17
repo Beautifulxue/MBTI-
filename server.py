@@ -46,7 +46,7 @@ def agent_detail(agent_id: int):
     town = get_town()
     for a in town.agents:
         if a.id == agent_id:
-            return a.to_dict()
+            return a.to_dict(town)
     raise HTTPException(status_code=404, detail="agent not found")
 
 
