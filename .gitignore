@@ -15,6 +15,9 @@ env/
 *.log
 server.log
 
+# 临时调试用 mock server��不调 LLM，仅用于离线验证前端动画）
+mock_server.py
+
 # IDE
 .idea/
 .vscode/

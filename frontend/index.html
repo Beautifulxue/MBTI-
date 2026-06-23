@@ -22,6 +22,8 @@
       <svg id="map" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
         <!-- 远景：远山、太阳、云 -->
         <g id="skyline"></g>
+        <!-- 角落装饰：灌木、池塘、远山第二层 -->
+        <g id="decor"></g>
         <!-- 道路 -->
         <g id="roads"></g>
         <!-- 关系连线 -->
@@ -32,6 +34,10 @@
         <g id="trails"></g>
         <!-- agents（最上层） -->
         <g id="agents"></g>
+        <!-- 头顶对话气泡（在所有 agent 之上） -->
+        <g id="speechBubbles"></g>
+        <!-- 时间灯光覆盖层 -->
+        <g id="timeOverlay"></g>
       </svg>
       <div class="legend">
         ✦ 点击小镇上的居民查看他的故事 ✦
@@ -72,6 +78,7 @@
     </aside>
   </main>
 
+  <script src="/static/grid.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

@@ -112,9 +112,8 @@ body {
 #map {
   flex: 1; width: 100%;
   border-radius: 12px;
-  background:
-    linear-gradient(180deg, var(--sky-1) 0%, var(--sky-2) 60%, #efe2bf 100%);
-  border: 1px dashed var(--ink-faint);
+  background: #b8d498;  /* 草地色，P2 草地背景 */
+  border: 2px solid var(--ink-faint);
   display: block;
 }
 .legend {
@@ -123,88 +122,40 @@ body {
   margin-top: 8px; text-align: center;
 }
 
-/* ---------- SVG 内部样式 ---------- */
+/* ---------- SVG 内部样式 ----------
+   旧 .skyline-* / .road / .loc-* / .decor-* 已废弃，由 P2-P3 新样式取代。
+*/
 
-/* 远山 */
-.skyline-mountains { fill: #c5d6c2; opacity: 0.55; }
-.skyline-mountain-2 { fill: #b8d8e8; opacity: 0.4; }
-.skyline-sun { fill: #f4c97a; opacity: 0.85; filter: drop-shadow(0 0 12px #f4c97a); }
-.skyline-cloud { fill: rgba(255, 255, 255, 0.7); }
-
-/* 道路 */
-.road {
-  fill: none; stroke: #c4a978; stroke-width: 4; stroke-linecap: round;
-  stroke-dasharray: 8 6; opacity: 0.6;
-}
-.road-anim { animation: roadFlow 20s linear infinite; }
-@keyframes roadFlow {
-  to { stroke-dashoffset: -200; }
-}
-
-/* 地点（小屋） */
-.loc-group { cursor: default; }
-.loc-shadow { fill: var(--shadow); filter: blur(3px); }
-.loc-roof { stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
-.loc-wall { stroke: var(--ink); stroke-width: 1.5; }
-.loc-window { fill: #fff4c2; stroke: var(--ink); stroke-width: 1; }
-.loc-door  { fill: #6b3a1f; stroke: var(--ink); stroke-width: 1; }
-.loc-chimney { fill: #8a5a3a; stroke: var(--ink); stroke-width: 1; }
-.loc-tree-trunk { fill: #6b3a1f; stroke: var(--ink); stroke-width: 1; }
-.loc-tree-leaves { stroke: var(--ink); stroke-width: 1; stroke-linejoin: round; }
-.loc-flower { stroke: var(--ink); stroke-width: 0.8; }
-.loc-name {
-  font-family: var(--font-hand);
-  font-size: 16px; fill: var(--ink);
-  text-anchor: middle;
-  paint-order: stroke;
-  stroke: var(--panel); stroke-width: 3;
-}
-
-/* 广场地面 */
-.plaza-ground { fill: #e8d9b5; stroke: #c4a978; stroke-width: 2; stroke-dasharray: 2 3; opacity: 0.6; }
-
-/* ---------- agent (手绘小人物) ---------- */
+/* ---------- agent (俯视小人物) ---------- */
 .agent-group {
   cursor: pointer;
-  /* 移动过渡：作用于 transform */
-  transition: transform 1.8s ease;
+  /* 不再用 CSS transition（走路时 JS 每帧改 transform）*/
+  /* 但 hover 高亮仍由 CSS 动画负责（作用于内层 charG）*/
 }
 .agent-char-g {
-  /* hover 缩放：作用于内层 g */
-  transition: transform 0.25s ease;
-  transform-box: fill-box;
-  transform-origin: center bottom;
-}
-.agent-group:hover .agent-char-g {
-  transform: scale(1.15);
-}
-.char-shadow {
-  fill: rgba(74, 60, 42, 0.25);
-  filter: blur(0.8px);
-}
-.agent-prop {
-  font-size: 14px;
-  pointer-events: none;
-  font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif;
-  animation: propFloat 2.5s ease-in-out infinite;
+  /* 内层只负责 walkBob + hover 缩放；外层负责 translate + 旋转朝向 */
   transform-box: fill-box;
   transform-origin: center;
 }
-@keyframes propFloat {
-  0%, 100% { transform: translateY(0) rotate(-6deg); }
-  50%      { transform: translateY(-2px) rotate(6deg); }
+.agent-group:hover .agent-char-g {
+  /* hover 时整体放大 */
+  transform: scale(1.2);
+}
+.char-shadow {
+  fill: rgba(74, 60, 42, 0.3);
+  filter: blur(0.6px);
+}
+.agent-prop {
+  font-size: 11px;
+  pointer-events: none;
+  font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif;
 }
 .agent-name {
   font-family: var(--font-hand);
-  font-size: 13px; fill: var(--ink);
+  font-size: 12px; fill: var(--ink);
   text-anchor: middle; pointer-events: none;
   paint-order: stroke;
-  stroke: var(--panel); stroke-width: 3;
-  animation: floaty 4s ease-in-out infinite;
-}
-@keyframes floaty {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-2px); }
+  stroke: #fbf5e6; stroke-width: 3;
 }
 .agent-group:hover .char-body { stroke: var(--accent); stroke-width: 2; }
 .agent-group.selected .char-body { stroke: var(--accent); stroke-width: 2.5; }
@@ -381,4 +332,219 @@ body {
 }
 .sidebar::-webkit-scrollbar-thumb, .memory::-webkit-scrollbar-thumb, .relations::-webkit-scrollbar-thumb, .events::-webkit-scrollbar-thumb {
   background: var(--ink-faint); border-radius: 3px;
+}
+
+/* ============================================================
+   斯坦福小镇式升级 — 俯视版
+   ============================================================ */
+
+/* ---------- 走路碎步动画 ---------- */
+/* agent 走路时叠加 walkBob 浮动（作用于 g.agent-char-g） */
+.agent-char-g.walking {
+  animation: walkBob 0.4s linear infinite;
+}
+@keyframes walkBob {
+  0%   { transform: translateY(0) scale(1); }
+  50%  { transform: translateY(-1.5px) scale(1.04); }
+  100% { transform: translateY(0) scale(1); }
+}
+/* 俯视下没有手/脚，arm 占位不显示但不影响动画 */
+.char-arm-L, .char-arm-R { display: none; }
+
+/* ---------- 头顶对话气泡 ---------- */
+.bubble-group { pointer-events: none; }
+.bubble-bg {
+  fill: #fff8e3;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  filter: drop-shadow(0 2px 4px rgba(74, 60, 42, 0.25));
+}
+.bubble-tail {
+  fill: #fff8e3;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.bubble-text {
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-size: 13px;
+  fill: var(--ink);
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+.bubble-name {
+  font-family: var(--font-hand);
+  font-size: 11px;
+  fill: var(--ink-light);
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+.bubble-group {
+  animation: bubblePop 0.35s cubic-bezier(0.2, 1.4, 0.5, 1) 1;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+.bubble-group.fading { animation: bubbleFade 0.6s ease-out forwards; }
+@keyframes bubblePop {
+  0%   { transform: scale(0.2); opacity: 0; }
+  60%  { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes bubbleFade {
+  0%   { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.85); opacity: 0; }
+}
+
+/* 被点名者头顶高亮：缩放 + 暖色描边 */
+.agent-char-g.highlight-target .char-body { stroke: var(--accent); stroke-width: 2.5; }
+.agent-char-g.highlight-target .char-halo { stroke: var(--accent); stroke-width: 2; opacity: 1; }
+.agent-char-g.highlight-target {
+  transform: scale(1.25);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* ---------- 时间灯光（覆盖在 SVG 上的半透明色）---------- */
+#timeOverlay {
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  transition: opacity 1.2s ease, fill 1.2s ease;
+}
+#map { transition: filter 1.5s ease; }
+
+/* 旧的 .loc-* / .decor-* / .fountain-* / .smoke-puff 样式已废弃，
+   移到 [P3] 房间内容里，类名变为 .cafe-* / .park-* 等。 */
+
+/* ============================================================
+   [P2] 栅格地图 — 草地 + 道路 + 网格 + 房间占位 + 外圈灌木
+   ============================================================ */
+
+/* 草地底色（覆盖整个地图区域）*/
+.grid-bg-base {
+  fill: #a8c485;
+  stroke: #6b8e4e;
+  stroke-width: 2;
+}
+
+/* ROAD / DOOR 高亮格子 */
+.grid-road {
+  fill: #c4b88a;
+  opacity: 0.85;
+}
+.grid-road.grid-door {
+  fill: #b89868;
+}
+
+/* 网格线 */
+.grid-lines line {
+  stroke: #7a9560;
+  stroke-width: 0.5;
+  opacity: 0.35;
+}
+
+/* 房间占位矩形 */
+.room-cell { pointer-events: none; }
+.room-rect {
+  fill: #9bb87b;
+  stroke: #6b3a1f;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.room-center-dot {
+  fill: #6b8e4e;
+  opacity: 0.7;
+}
+.room-name {
+  font-family: var(--font-hand);
+  font-size: 14px;
+  fill: var(--ink);
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #fbf5e6;
+  stroke-width: 3;
+}
+
+/* 外圈灌木（地图四边外）*/
+.outer-bush {
+  fill: #6b8e4e;
+  stroke: #3a4a2a;
+  stroke-width: 1.2;
+  opacity: 0.9;
+}
+.outer-bush.big {
+  fill: #5a7a3e;
+}
+
+/* 木栅栏外框 */
+.outer-fence {
+  stroke: #6b3a1f;
+  stroke-width: 3;
+  stroke-dasharray: 10 4;
+  opacity: 0.6;
+}
+
+/* ============================================================
+   [P3] 房间：围墙 / 门 / 房间内容
+   ============================================================ */
+
+/* 房间内地（比主草地深一档）*/
+.room-floor {
+  fill: #9bb87b;
+  stroke: none;
+  opacity: 0.6;
+}
+
+/* 围墙小条 */
+.wall {
+  fill: #6b3a1f;
+  stroke: #3a1f0a;
+  stroke-width: 0.5;
+}
+
+/* 门柱 / 门楣 */
+.door-post {
+  fill: #3a1f0a;
+}
+.door-lintel {
+  fill: #8a5a3a;
+  stroke: #3a1f0a;
+  stroke-width: 0.4;
+}
+
+/* cafe */
+.cafe-roof { fill: #c75a3a; stroke: #4a1f0a; stroke-width: 1.2; stroke-linejoin: round; }
+.cafe-wall { fill: #e8c98a; stroke: #4a1f0a; stroke-width: 1; }
+.cafe-window { fill: #fff4c2; stroke: #4a1f0a; stroke-width: 0.6; }
+.cafe-cup { fill: #fbf5e6; stroke: #4a1f0a; stroke-width: 0.5; }
+.cafe-sign { font-size: 14px; text-anchor: middle; }
+
+/* library */
+.lib-book { fill: #a8b8c4; stroke: #3a4a5a; stroke-width: 1.2; }
+.lib-spine { stroke: #3a4a5a; stroke-width: 1; }
+.lib-page { stroke: #3a4a5a; stroke-width: 0.6; }
+
+/* park */
+.park-trunk { fill: #6b3a1f; stroke: #3a1f0a; stroke-width: 0.6; }
+.park-leaves { fill: #6b8e4e; stroke: #3a4a2a; stroke-width: 1; }
+.park-flower { fill: #d77a61; stroke: #4a1f0a; stroke-width: 0.4; }
+
+/* gym */
+.gym-bar { fill: #5a5a5a; stroke: #2a2a2a; stroke-width: 0.6; }
+.gym-weight { fill: #8a5a5a; stroke: #2a2a2a; stroke-width: 0.8; }
+
+/* home */
+.home-wall { fill: #d4a878; stroke: #4a1f0a; stroke-width: 1; }
+.home-roof { fill: #8a5a3a; stroke: #4a1f0a; stroke-width: 1; stroke-linejoin: round; }
+.home-chimney { fill: #6b3a1f; stroke: #4a1f0a; stroke-width: 0.6; }
+.home-smoke { fill: rgba(255, 255, 255, 0.7); animation: smokeRise 3s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
+.home-door { fill: #5a2a1a; stroke: #4a1f0a; stroke-width: 0.6; }
+
+/* plaza */
+.plaza-floor { fill: #e8d9b5; stroke: #c4a978; stroke-width: 1; opacity: 0.7; }
+.plaza-base { fill: #8aafc4; stroke: #5a7a8a; stroke-width: 0.8; }
+.plaza-jet { fill: #a8c8d8; opacity: 0.85; }
+.plaza-drop { fill: #a8c8d8; animation: plazaDrop 1.5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes plazaDrop {
+  0%   { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(8px); opacity: 0; }
 }
