@@ -125,3 +125,70 @@ python -m uvicorn server:app --host 127.0.0.1 --port 8000
 - 拖尾轨迹、关系连线（朋友绿/反感红）、详情面板雷达图、右侧事件流气泡 —— 全部保留。
 
 
+## 🆕 更新日志
+
+### 2026-06-24 — 前端整栈迁移至 [a16z-infra/ai-town](https://github.com/a16z-infra/ai-town) 风格
+
+> 迁移来源：[**a16z-infra/ai-town**](https://github.com/a16z-infra/ai-town) （a16z 开源的"AI 小镇"参考实现，Convex + React + Pixi.js）
+
+#### 目标
+
+把上一版"自绘 SVG + Phaser 简笔小人"的前端，整套替换成 **ai-town 风格的 React + Pixi.js**，并把地图换成 ai-town 自己的 `gentle-obj.png` 美术资源。**后端 Python 契约完全不变** —— `/api/state|events|meta` 三个端点的 JSON 字段保持原样，数据层仍走轮询，不引入 Convex。
+
+#### 怎么做
+
+1. **从 ai-town 拿素材 + 地图数据**
+   - 克隆 `a16z-infra/ai-town`，取 `public/assets/gentle-obj.png`（1440×1024 / 32px tile / 32×45 个 tile）和 5 套动画 spritesheet（campfire / gentlesparkle / gentlewaterfall / windmill / gentlesplash），全部复制到 `web/public/assets/`。
+   - 复制 `data/gentle.js`（含 `bgtiles`/`objmap`/`animatedSprites` 三个核心数据），改名为 `web/src/data/gentle.ts`，把 `tilesetpath` 改成本地路径。
+
+2. **栅格从 24×14/36px 改成 64×48/32px，与 ai-town 对齐**
+   - `grid.py` 整体重写：`is_walkable()` 读 b64 编码的 3072 位碰撞位图（数据来自 `gentle.js` 的 `objmap` 合并两层，0/3072 mismatch）；A\* 寻路重写；为了不改 `agent.py`，额外加了 `path_for` / `grid_to_screen` / `ROOM_CENTERS` 三个 shim。
+   - `town.py` 6 个 `LOCATIONS` 坐标换到 ai-town 地图的实际可走开阔区（cafe=左、library=右上、plaza=中、park=左下、gym=右下、home=南中）。
+
+3. **前端完全照搬 `PixiStaticMap.tsx` 的实现**
+   - `web/src/pixi/StaticMap.ts` —— 把 `gentle-obj.png` 切成 32px 子纹理，按 `bgtiles + objectTiles` 二维数组在 `(x*32, y*32)` 处 blit 精灵；加载 49 个 `animatedSprites`（营火 / 瀑布 / 风车等）逐帧切换。
+   - `web/src/pixi/PlayerSprite.ts` —— 16 NPC 用"圆头 + MBTI 配色矩形 + 字母"程序化绘制，MBTI 配色按 4 字母维度派色（E 暖 / I 冷 等），头顶气泡用 PIXI Graphics 画圆角矩形 + 三角尖角。
+   - `web/src/pixi/World.ts` —— `pixi.js@8` 的 `Application` + `pixi-viewport@6`（PIXI 8 配套版本），Viewport 拖拽 / 滚轮缩放 / 钉住屏幕；每帧用 `server_time` + `path_started_at` + `path_duration_ms` 算插值位置。
+
+4. **React UI 层**
+   - `web/src/App.tsx` 顶层布局：左侧 Pixi 画布、右侧详情面板 + 事件流。
+   - `web/src/components/{TopBar,GameStage,PlayerDetails,EventStream}.tsx` 4 个组件。
+   - `web/src/hooks/usePolling.ts` 1.5s 轮询 `/api/state` 和 `/api/events`，10s 轮询 `/api/meta`。
+
+5. **栈与依赖**
+   - `pixi.js@8.19` + `pixi-viewport@6.0`（v6 专门支持 PIXI 8）+ `react@18` + `vite@5` + `tailwindcss@3` + TypeScript。
+   - **踩过的坑**：PIXI 8 移除了 `app.view`，canvas 要等 `await app.init()` 之后才存在；`lineStyle` 改成 `setStrokeStyle`；`drawCircle/drawRect` 改成链式 `.circle().fill()`；`Container` 直接 `addChild(pixiSprite)` 用 ticker 手动切帧。
+
+6. **server.py 适配**
+   - 加 CORS 允许 Vite 5173。
+   - 改成"先注册 `/api/*` 具体路由，再注册 `/{full_path:path}` SPA fallback"——否则 fallback 会先吃掉 `api/state`。
+   - SPA fallback 优先尝试 `web/dist/<path>` 静态文件，找不到再返回 `index.html`，三级回退：`web/dist` → `frontend-legacy` → 404。
+
+#### 用法
+
+```bash
+# 生产
+npm --prefix web run build
+python server.py
+# 打开 http://localhost:8000/
+
+# 开发（Vite HMR + FastAPI）
+python server.py                 # 一个终端
+npm --prefix web run dev         # 另一个终端，Vite 自动代理 /api 到 8000
+# 打开 http://localhost:5173/
+```
+
+#### 改动清单
+
+| 类别 | 文件 |
+|------|------|
+| 旧前端备份 | `frontend/` → `frontend-legacy/` |
+| 新前端（38 个文件） | `web/`（Vite + React + Pixi.js + Tailwind 完整工程） |
+| 后端栅格 | `grid.py`（24×14 → 64×48，新增 b64 碰撞位图、A*、shim） |
+| 后端地点 | `town.py`（6 个 LOCATIONS 改到 ai-town 地图开阔区） |
+| 后端服务 | `server.py`（CORS、SPA fallback） |
+| 后端 Agent | `agent.py`（无改动，靠 shim 兼容） |
+| 清理 | 删除 `mock_server.py` / `.aitown-ref/` / `.aitown-tmp/` / `server.log` / `__pycache__/`；清理 `web/public/` 未引用的 ai-town 杂项 |
+| Git | `.gitignore` 补 `web/node_modules/` / `web/dist/` / `.aitown-tmp/` / `.aitown-ref/` |
+
+
