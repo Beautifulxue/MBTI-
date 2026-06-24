@@ -5,13 +5,22 @@ V1 采用简化版决策：
   type ∈ {"move", "speak", "do"}。
 - speak() 在被触发对话时，结合性格和记忆生成一句符合人设的话。
 - 记忆为 FIFO 的近期事件列表，截断到 config.MEMORY_LIMIT。
+
+V2 增加路径状态：
+- path: 当前移动路径，[(col, row), ...]，空列表表示静止
+- path_started_at: 路径起点 server 时间戳（time.time()）
+- path_duration: 整条路径总耗时（毫秒）
+- current_position(t): 在任意 server 时刻对 path 做线性插值，得到 (x, y, dx, dy, speed)
 """
 from __future__ import annotations
 
 import logging
+import math
+import time
 from typing import TYPE_CHECKING, Any
 
 import config
+import grid as towngrid
 import llm_client
 from mbti_profiles import get_profile, AGENT_NAMES, ALL_TYPES
 
@@ -33,6 +42,10 @@ class Agent:
         self.memory: list[dict[str, Any]] = []
         # 关系：单向好感度 {对方agent_id: 分数}，范围 [-100, 100]
         self.relationships: dict[int, int] = {}
+        # 移动路径状态（V2）。path 为空列表表示静止。
+        self.path: list[tuple[int, int]] = []
+        self.path_started_at: float = 0.0
+        self.path_duration_ms: float = 0.0
 
     # ---------- 关系 ----------
     def relationship(self, other_id: int) -> int:
@@ -178,8 +191,105 @@ class Agent:
             delta = 0
         return max(-config.REL_DELTA_MAX, min(config.REL_DELTA_MAX, delta))
 
+    # ---------- 移动路径插值（V2） ----------
+    def current_position(self, t: float) -> dict:
+        """在任意 server 时刻 t（time.time()）对 path 做线性插值。
+
+        返回 {x, y, dx, dy, speed, moving}：x/y 是 SVG 屏幕坐标，
+        dx/dy 是朝向单位向量，speed>0 表示正在走。
+        静止时 speed=0，位置 = 当前 location 的 ROOM_CENTER 屏幕坐标。
+        """
+        # 静止：path 为空、长度 < 2、或还没到开始时间、或已经走完
+        start = self.path_started_at
+        dur = self.path_duration_ms / 1000.0
+        if (
+            not self.path
+            or len(self.path) < 2
+            or dur <= 0
+            or t < start
+        ):
+            cx, cy = towngrid.grid_to_screen(*towngrid.ROOM_CENTERS[self.location])
+            return {"x": cx, "y": cy, "dx": 0.0, "dy": 0.0, "speed": 0.0, "moving": False}
+
+        # 用 self.path 的屏幕坐标序列（每格 36px，已由 grid.grid_to_screen 转好）
+        screen_pts = [towngrid.grid_to_screen(c, r) for c, r in self.path]
+
+        # path 内归一化进度 [0, 1]
+        raw_t = (t - start) / dur
+        if raw_t >= 1.0:
+            # 已经走完：返回最后一个格子的位置，朝向看最后一段
+            last_idx = len(screen_pts) - 1
+            lx, ly = screen_pts[last_idx]
+            dx, dy = self._seg_facing(screen_pts, last_idx - 1, last_idx)
+            return {"x": lx, "y": ly, "dx": dx, "dy": dy, "speed": 0.0, "moving": False}
+
+        # 计算每段的累计长度，找到 raw_t 对应的段
+        seg_lens: list[float] = []
+        total = 0.0
+        for i in range(len(screen_pts) - 1):
+            x0, y0 = screen_pts[i]
+            x1, y1 = screen_pts[i + 1]
+            L = math.hypot(x1 - x0, y1 - y0)
+            seg_lens.append(L)
+            total += L
+        if total <= 0:
+            cx, cy = towngrid.grid_to_screen(*towngrid.ROOM_CENTERS[self.location])
+            return {"x": cx, "y": cy, "dx": 0.0, "dy": 0.0, "speed": 0.0, "moving": False}
+
+        target = raw_t * total
+        acc = 0.0
+        for i, L in enumerate(seg_lens):
+            if target <= acc + L or i == len(seg_lens) - 1:
+                local = 0.0 if L == 0 else (target - acc) / L
+                x0, y0 = screen_pts[i]
+                x1, y1 = screen_pts[i + 1]
+                x = x0 + (x1 - x0) * local
+                y = y0 + (y1 - y0) * local
+                dx, dy = self._seg_facing(screen_pts, i, i + 1)
+                # 当前段的速度（屏幕像素 / 秒）
+                speed = L / (dur / max(len(seg_lens), 1)) if dur > 0 else 0.0
+                return {
+                    "x": x, "y": y, "dx": dx, "dy": dy,
+                    "speed": speed, "moving": True,
+                }
+            acc += L
+        # 兜底（理论上不会到这里）
+        cx, cy = screen_pts[-1]
+        return {"x": cx, "y": cy, "dx": 0.0, "dy": 0.0, "speed": 0.0, "moving": False}
+
+    @staticmethod
+    def _seg_facing(pts: list[tuple[float, float]], i: int, j: int) -> tuple[float, float]:
+        """从 pts[i] 到 pts[j] 的单位向量；零向量时返回 (1, 0)。"""
+        if i < 0 or j >= len(pts):
+            return (1.0, 0.0)
+        dx = pts[j][0] - pts[i][0]
+        dy = pts[j][1] - pts[i][1]
+        L = math.hypot(dx, dy)
+        if L < 1e-6:
+            return (1.0, 0.0)
+        return (dx / L, dy / L)
+
+    def start_path(self, target_loc: str, now: float) -> None:
+        """从当前 location 出发到 target_loc，开始一段新路径。"""
+        path = towngrid.path_for(self.location, target_loc)
+        if not path or len(path) < 2:
+            # 不可达 / 同一格：直接清空路径，保持静止
+            self.path = []
+            self.path_started_at = 0.0
+            self.path_duration_ms = 0.0
+            return
+        self.path = path
+        self.path_started_at = now
+        # 每格 ~ MOVE_MS_PER_CELL 毫秒，最短 800ms（避免看起来瞬移）
+        self.path_duration_ms = max(
+            800.0,
+            len(path) * getattr(config, "MOVE_MS_PER_CELL", 280.0),
+        )
+
     # ---------- 状态序列化（给前端） ----------
     def to_dict(self, town: "Town") -> dict:
+        # path 直接发 JSON 友好的 [[c, r], ...] 形式
+        path_json = [[c, r] for c, r in self.path]
         return {
             "id": self.id,
             "name": self.name,
@@ -191,6 +301,10 @@ class Agent:
             "traits": self.profile["traits"],
             "memory": list(self.memory),
             "relationships": self.relationships_sorted(town),
+            # V2 路径状态（前端用于时间插值）
+            "path": path_json,
+            "path_started_at": self.path_started_at,
+            "path_duration_ms": self.path_duration_ms,
         }
 
 

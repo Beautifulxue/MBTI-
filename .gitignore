@@ -26,3 +26,12 @@ mock_server.py
 # 系统
 .DS_Store
 Thumbs.db
+
+# Node / 前端构建
+web/node_modules/
+web/dist/
+*.tsbuildinfo
+
+# AI-town 临时参考仓库（仅本地用）
+.aitown-tmp/
+.aitown-ref/

@@ -6,27 +6,45 @@
 3. 时间步 +1。
 
 事件日志用于前端展示对话气泡和行动流。
+
+地图坐标系（与 ai-town 一致）：
+  - 64 列 × 48 行 tile，每 tile 32px
+  - 地图尺寸 2048 × 1536 px
+  - (x, y) 是像素中心点，由 grid.cell_to_xy(c, r) 算出
 """
 from __future__ import annotations
 
 import logging
 import threading
+import time
 from collections import deque
 from typing import Optional
 
 import config
+import grid
 from agent import Agent, build_all_agents
 
 logger = logging.getLogger("mbti_town.town")
 
-# 小镇地点定义：id、名称、地图坐标（前端 SVG 坐标系，1000x600）
+
+def _loc(cid: str, name: str, emoji: str, c: int, r: int) -> dict:
+    """把 (c, r) 转成 LOCATIONS 项。c/r 不可走时吸附到最近可走格。"""
+    if not grid.is_walkable(c, r):
+        adj = grid._nearest_walkable(c, r, 8)
+        if adj:
+            c, r = adj
+    x, y = grid.cell_to_xy(c, r)
+    return {"id": cid, "name": name, "emoji": emoji, "x": int(x), "y": int(y)}
+
+
+# 6 个地点，全部选在 ai-town 地图的可走开阔区（grid.py 验过）
 LOCATIONS: list[dict] = [
-    {"id": "cafe",     "name": "咖啡馆",   "x": 250, "y": 180, "emoji": "☕"},
-    {"id": "plaza",    "name": "中央广场", "x": 500, "y": 300, "emoji": "🏛️"},
-    {"id": "library",  "name": "图书馆",   "x": 760, "y": 180, "emoji": "📚"},
-    {"id": "park",     "name": "公园",     "x": 250, "y": 440, "emoji": "🌳"},
-    {"id": "gym",      "name": "健身房",   "x": 760, "y": 440, "emoji": "🏃"},
-    {"id": "home",     "name": "家",       "x": 500, "y": 520, "emoji": "🏠"},
+    _loc("cafe",    "咖啡馆",   "☕",  8, 16),  # 西侧空地
+    _loc("library", "图书馆",   "📚", 50,  8),  # 东北角
+    _loc("plaza",   "中央广场", "🏛️", 31, 24),  # 中心偏左
+    _loc("park",    "公园",     "🌳", 10, 37),  # 西南
+    _loc("gym",     "健身房",   "🏃", 47, 30),  # 东南
+    _loc("home",    "家",       "🏠", 32, 44),  # 南侧中
 ]
 LOC_BY_ID = {l["id"]: l for l in LOCATIONS}
 
@@ -36,6 +54,8 @@ class Town:
         self.locations = LOCATIONS
         self.agents: list[Agent] = build_all_agents(self.locations)
         self.time = 0
+        # V2：tick 真实 server 时间戳（time.time()），前端用它初始化时间插值器
+        self.last_step_ts: float = time.time()
         self.events: deque[dict] = deque(maxlen=config.EVENT_LOG_LIMIT)
         self._lock = threading.Lock()
         self._log_event("system", None, "小镇迎来了新的一天，16 位居民开始活动。")
@@ -82,6 +102,9 @@ class Town:
                 agent.status = action.get("status", f"来到{LOC_BY_ID[dest]['name']}")
                 agent.remember("did", f"从{old}去了{LOC_BY_ID[dest]['name']}：{agent.status}", self.time)
                 self._log_event("move", agent, f"从「{old}」去了「{LOC_BY_ID[dest]['name']}」")
+                # V2：起一段带时间戳的路径，前端用它做时间插值
+                # tick 刚开始的时间 = last_step_ts（也就是这个 tick 推进的真实瞬间）
+                agent.start_path(dest, self.last_step_ts)
                 return
             # 目标非法，降级为 do
             atype = "do"
@@ -114,6 +137,8 @@ class Town:
     def tick(self) -> None:
         """推进一个 tick：所有 agent 决策并执行。"""
         with self._lock:
+            # 记录本 tick 开始的真实 server 时间（V2，供前端时间插值器）
+            self.last_step_ts = time.time()
             # 先收集所有决策（避免决策时互相看到对方本 tick 的变动）
             decisions = []
             for agent in self.agents:
@@ -136,6 +161,9 @@ class Town:
         with self._lock:
             return {
                 "time": self.time,
+                # V2：服务端真实时间戳，前端 HistoricalTimeManager 用它建区间
+                "server_time": time.time(),
+                "last_step_ts": self.last_step_ts,
                 "locations": self.locations,
                 "agents": [a.to_dict(self) for a in self.agents],
             }

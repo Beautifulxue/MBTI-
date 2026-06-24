@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MBTI 小镇</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>MBTI 小镇</h1>
+    <div class="meta">
+      <span><span class="label">时间</span><span id="tickInfo" class="val">t=0</span></span>
+      <span><span class="label">模型</span><span id="modelInfo" class="val"></span></span>
+      <span id="statusDot" class="dot"></span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 左侧：小镇地图（SVG 画地图，Phaser 画人物/气泡） -->
+    <section class="map-wrap">
+      <div class="map-stage">
+        <svg id="map" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
+          <!-- 远景：远山、太阳、云 -->
+          <g id="skyline"></g>
+          <!-- 角落装饰：灌木、池塘、远山第二层 -->
+          <g id="decor"></g>
+          <!-- 道路 -->
+          <g id="roads"></g>
+          <!-- 关系连线 -->
+          <g id="relLinks"></g>
+          <!-- 地点 -->
+          <g id="locations"></g>
+          <!-- 时间灯光覆盖层 -->
+          <g id="timeOverlay"></g>
+        </svg>
+        <!-- Phaser 画布（人物 + 头顶气泡 + 走路动画） -->
+        <div id="phaser-stage"></div>
+      </div>
+      <div class="legend">
+        ✦ 点击小镇上的居民查看他的故事 ✦
+      </div>
+    </section>
+
+    <!-- 右侧：详情面板 + 事件流 -->
+    <aside class="sidebar">
+      <section id="detailPanel" class="panel hidden">
+        <button class="close-btn" onclick="closeDetail()">×</button>
+        <h2 id="dName"></h2>
+        <div class="tags">
+          <span id="dMbti" class="badge"></span>
+          <span id="dLabel" class="badge light"></span>
+        </div>
+        <p class="now">
+          此刻：<span id="dStatus" class="status-text"></span><br>
+          所在：<span id="dLoc"></span>
+        </p>
+        <div class="section-title">性格画像</div>
+        <div class="radar-wrap">
+          <svg id="dRadar" viewBox="0 0 200 200"></svg>
+        </div>
+        <div class="section-title">性格侧写</div>
+        <p id="dTraits" class="small"></p>
+        <div class="section-title">说话风格</div>
+        <p id="dStyle" class="small"></p>
+        <div class="section-title">人际关系</div>
+        <ul id="dRelations" class="relations"></ul>
+        <div class="section-title">近期记忆</div>
+        <ul id="dMemory" class="memory"></ul>
+      </section>
+
+      <section class="panel">
+        <h2>📜 小镇见闻录</h2>
+        <ul id="events" class="events"></ul>
+      </section>
+    </aside>
+  </main>
+
+  <!-- Phaser 3（CDN） -->
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+
+  <!-- 地图数据 + A* 寻路 -->
+  <script src="/static/grid.js"></script>
+  <!-- 地图 / 装饰 / 地点 / 详情 / 事件流（SVG 部分） -->
+  <script src="/static/app.js"></script>
+  <!-- Phaser 人物层：16 个小人 + 走路 + 头顶气泡 -->
+  <script src="/static/phaser-town.js"></script>
+</body>
+</html>
